@@ -44,6 +44,7 @@ from complex_interf.io import load_array, load_image
 from complex_interf.physics import compute_linear_density, preprocess_phase
 from complex_interf.pipeline import (
     PipelineResult,
+    align_density_to_grid,
     export_results,
     step_align_angle,
     step_build_grid_and_phase,
@@ -185,7 +186,7 @@ def _cached_density(
     gladstone_dale_cm3: float | None,
     abel_tuple: tuple[str, str, float, int, int, bool],
     density_override_raw: np.ndarray | None,
-    prep_crop_tuple: tuple[int | None, int, bool],
+    prep_geom_tuple: tuple[int | None, int, bool, bool, int],
 ) -> tuple[np.ndarray, np.ndarray | None, float | None, float | None, float | None]:
     grid = Grid2D(*grid_tuple)
     constants = PhysicsConstants(wavelength_nm=wavelength_nm)
@@ -199,9 +200,11 @@ def _cached_density(
         auto_subpixel=abel_tuple[5],
     )
     prep_cfg = PreprocessConfig(
-        axis_px=prep_crop_tuple[0],
-        grid_size=prep_crop_tuple[1],
-        resize_to_grid=prep_crop_tuple[2],
+        axis_px=prep_geom_tuple[0],
+        grid_size=prep_geom_tuple[1],
+        resize_to_grid=prep_geom_tuple[2],
+        flip_lr=prep_geom_tuple[3],
+        axis_shift_px=prep_geom_tuple[4],
     )
     return step_reconstruct_density(
         mode=mode,  # type: ignore[arg-type]
@@ -981,7 +984,7 @@ def main() -> None:
                 z_slice_px = st.slider(
                     "Z slice for symmetry check [px]", 0, grid_size - 1, min(grid_size // 4, grid_size - 1), key="slice_p"
                 )
-                p_no_sym = preprocess_phase(phase_grid, prep_cfg, symmetry_override="none")
+                p_no_sym = preprocess_phase(phase_grid, prep_cfg, symmetry_override="none", already_flipped=True)
                 half = grid_size // 2
                 fig_sl = Figure(figsize=(8.0, 2.8))
                 ax_sl = fig_sl.add_subplot(111)
@@ -995,6 +998,36 @@ def main() -> None:
                 ax_sl.legend()
                 fig_sl.tight_layout()
                 st.pyplot(fig_sl)
+            elif raw_density is not None:
+                # Show pre-loaded density aligned with axis_px / flip_lr / axis_shift_px so the user can align the axis visually
+                d_preview = align_density_to_grid(raw_density, prep_cfg)
+                fig_d1 = Figure(figsize=(8.2, 3.8))
+                ax_d1 = fig_d1.add_subplot(111)
+                im_d1 = ax_d1.imshow(d_preview, extent=grid.extent_um, aspect="auto", cmap=PLASMA_CMAP)
+                ax_d1.axhline(0.0, color="red", ls="--", lw=1.2, label="Axis y = 0")
+                ax_d1.set_title(f"Pre-loaded density after axis alignment (shift = {axis_shift_px:+d} px)")
+                ax_d1.set_xlabel("z [μm]")
+                ax_d1.set_ylabel("r [μm]")
+                ax_d1.legend(loc="upper right", fontsize=9)
+                fig_d1.colorbar(im_d1, ax=ax_d1, fraction=0.046, label=r"$n_e$ [cm$^{-3}$]")
+                fig_d1.tight_layout()
+                st.pyplot(fig_d1)
+
+                z_slice_px = st.slider(
+                    "Z slice for axis alignment check [px]", 0, grid_size - 1, min(grid_size // 4, grid_size - 1), key="slice_d1"
+                )
+                half = grid_size // 2
+                fig_dsl = Figure(figsize=(8.0, 2.6))
+                ax_dsl = fig_dsl.add_subplot(111)
+                ax_dsl.plot(grid.r_pos_um, d_preview[:half, z_slice_px][::-1], label="Upper half (up)", lw=1.8)
+                ax_dsl.plot(grid.r_pos_um, d_preview[half:, z_slice_px], label="Lower half (down)", lw=1.8, ls="--")
+                ax_dsl.set_xlabel("r [μm]")
+                ax_dsl.set_ylabel(r"$n_e$ [cm$^{-3}$]")
+                ax_dsl.set_title(f"Density axis symmetry check at z = {grid.z_um[z_slice_px]:.1f} μm")
+                ax_dsl.grid(True, alpha=0.3)
+                ax_dsl.legend()
+                fig_dsl.tight_layout()
+                st.pyplot(fig_dsl)
             else:
                 st.info("Pre-reconstructed density matrix loaded (no phase file). Proceed to Step 2.")
 
@@ -1066,7 +1099,7 @@ def main() -> None:
             abel_cfg.density_blur_kernel,
             abel_cfg.auto_subpixel,
         )
-        prep_crop_tuple = (axis_px, grid_size, resize_to_grid)
+        prep_geom_tuple = (axis_px, grid_size, resize_to_grid, flip_lr, axis_shift_px)
         density, lin_dens, n_tot, n_bef, n_aft = _cached_density(
             mode,
             phase_sym,
@@ -1075,14 +1108,14 @@ def main() -> None:
             gladstone_dale_cm3,
             abel_tuple,
             raw_density if using_preloaded_density else None,
-            prep_crop_tuple,
+            prep_geom_tuple,
         )
         density_variants = {}
         if not using_preloaded_density and compare_halves and phase_grid is not None:
             for h in ("up", "down", "mean"):
-                ps = preprocess_phase(phase_grid, prep_cfg, symmetry_override=h)  # type: ignore[arg-type]
+                ps = preprocess_phase(phase_grid, prep_cfg, symmetry_override=h, already_flipped=True)  # type: ignore[arg-type]
                 d_h, _, _, _, _ = _cached_density(
-                    mode, ps, grid_tuple, wavelength_nm, gladstone_dale_cm3, abel_tuple, None, prep_crop_tuple
+                    mode, ps, grid_tuple, wavelength_nm, gladstone_dale_cm3, abel_tuple, None, prep_geom_tuple
                 )
                 density_variants[h] = d_h
 

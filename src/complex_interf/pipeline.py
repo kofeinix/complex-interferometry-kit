@@ -118,6 +118,17 @@ _crop_around_axis = crop_around_axis
 _to_target_grid = to_target_grid
 
 
+def align_density_to_grid(density_raw: np.ndarray, prep_cfg: PreprocessConfig) -> np.ndarray:
+    """Apply identical Step 1 geometry (axis crop, flip_lr, pad/resize, axis_shift_px) to a pre-loaded density."""
+    d_arr, _ = crop_around_axis(density_raw, prep_cfg.axis_px)
+    if prep_cfg.flip_lr:
+        d_arr = np.fliplr(d_arr)
+    d_grid = to_target_grid(d_arr, prep_cfg.grid_size, prep_cfg.resize_to_grid)
+    if prep_cfg.axis_shift_px != 0:
+        d_grid = shift_vertical_zero_pad(d_grid, prep_cfg.axis_shift_px)
+    return np.maximum(np.nan_to_num(d_grid, nan=0.0, posinf=0.0, neginf=0.0), 0.0)
+
+
 def step_build_grid_and_phase(
     ref_raw: np.ndarray,
     phys_cfg: PhysicsConfig,
@@ -146,8 +157,10 @@ def step_build_grid_and_phase(
     phase_sym: np.ndarray | None = None
     if phase_raw is not None:
         p_crop, _ = crop_around_axis(phase_raw, prep_cfg.axis_px)
+        if prep_cfg.flip_lr:
+            p_crop = np.fliplr(p_crop)
         phase_grid = to_target_grid(p_crop, prep_cfg.grid_size, prep_cfg.resize_to_grid)
-        phase_sym = preprocess_phase(phase_grid, prep_cfg)
+        phase_sym = preprocess_phase(phase_grid, prep_cfg, already_flipped=True)
 
     return grid, phase_grid, phase_sym
 
@@ -163,11 +176,10 @@ def step_reconstruct_density(
     density_override_raw: np.ndarray | None = None,
     prep_cfg: PreprocessConfig | None = None,
 ) -> tuple[np.ndarray, np.ndarray | None, float | None, float | None, float | None]:
-    """Step 2: reconstruct plasma or neutral gas density (or map pre-loaded DM onto grid)."""
+    """Step 2: reconstruct plasma or neutral gas density (or align pre-loaded DM onto grid)."""
     if density_override_raw is not None and mode == "plasma_magnetic":
         assert prep_cfg is not None
-        d_crop, _ = crop_around_axis(density_override_raw, prep_cfg.axis_px)
-        density = np.maximum(to_target_grid(d_crop, prep_cfg.grid_size, prep_cfg.resize_to_grid), 0.0)
+        density = align_density_to_grid(density_override_raw, prep_cfg)
     else:
         assert phase_sym is not None, "phase_sym is required when density_override_raw is not provided."
         if mode == "gas_jet":
@@ -373,27 +385,29 @@ def run_density_stage(
 
     # If pre-reconstructed density was explicitly provided (plasma_magnetic mode)
     if density_input is not None:
-        d_crop, _ = _crop_around_axis(density_input, cfg.preprocess.axis_px)
-        density_grid = _to_target_grid(d_crop, grid_size, cfg.preprocess.resize_to_grid)
-        density_grid = np.maximum(density_grid, 0.0)
+        density_grid = align_density_to_grid(density_input, cfg.preprocess)
         phase_grid = None
         phase_sym = None
         if phase_input is not None:
             p_crop, _ = _crop_around_axis(phase_input, cfg.preprocess.axis_px)
+            if cfg.preprocess.flip_lr:
+                p_crop = np.fliplr(p_crop)
             phase_grid = _to_target_grid(p_crop, grid_size, cfg.preprocess.resize_to_grid)
-            phase_sym = preprocess_phase(phase_grid, cfg.preprocess)
+            phase_sym = preprocess_phase(phase_grid, cfg.preprocess, already_flipped=True)
         return grid, phase_grid, phase_sym, density_grid, {}
 
     # Otherwise reconstruct density from IDEA phase
     assert phase_input is not None
     p_crop, _ = _crop_around_axis(phase_input, cfg.preprocess.axis_px)
+    if cfg.preprocess.flip_lr:
+        p_crop = np.fliplr(p_crop)
     phase_grid = _to_target_grid(p_crop, grid_size, cfg.preprocess.resize_to_grid)
 
     halves = list(cfg.preprocess.compute_halves) if cfg.preprocess.compute_halves else [cfg.preprocess.symmetry_half]
     variants: dict[str, DensityVariantResult] = {}
 
     for half_mode in halves:
-        p_sym = preprocess_phase(phase_grid, cfg.preprocess, symmetry_override=half_mode)
+        p_sym = preprocess_phase(phase_grid, cfg.preprocess, symmetry_override=half_mode, already_flipped=True)
         if cfg.mode == "gas_jet":
             assert cfg.physics.gladstone_dale_cm3 is not None
             dens, _ = reconstruct_density_gas(

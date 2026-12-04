@@ -42,12 +42,18 @@ def symmetrize_2d(array: np.ndarray, half_mode: SymmetryHalfType) -> np.ndarray:
     return out
 
 
-def preprocess_phase(phase: np.ndarray, cfg: PreprocessConfig, symmetry_override: SymmetryHalfType | None = None) -> np.ndarray:
+def preprocess_phase(
+    phase: np.ndarray,
+    cfg: PreprocessConfig,
+    symmetry_override: SymmetryHalfType | None = None,
+    *,
+    already_flipped: bool = False,
+) -> np.ndarray:
     """Apply background subtraction, sign normalization, blurring, shifting, and symmetrization."""
     out = np.asarray(phase, dtype=np.float64).copy()
     out = np.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
 
-    if cfg.flip_lr:
+    if cfg.flip_lr and not already_flipped:
         out = np.fliplr(out)
 
     if cfg.axis_shift_px != 0:

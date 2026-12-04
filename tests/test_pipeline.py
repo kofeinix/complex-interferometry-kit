@@ -447,4 +447,77 @@ def test_relativistic_nec_current_limit_enforced():
     np.testing.assert_allclose(res_phys.jz_masked[density > 1.0e18], j_phys, rtol=1e-12)
 
 
+@pytest.mark.parametrize("use_preloaded_density", [False, True])
+@pytest.mark.parametrize("flip_lr", [False, True])
+def test_axis_shift_and_flip_lr_align_density_phase_and_angle(use_preloaded_density: bool, flip_lr: bool):
+    """Shifting an off-axis plasma (+24 px) back by axis_shift_px=-24 must align BOTH density
+    (whether from Phase or pre-loaded DM) and Faraday angle to the exact same new axis y = 0,
+    including when flip_lr=True on a non-square width padded to grid_size.
+    """
+    from complex_interf.grid import shift_vertical_zero_pad
+
+    truth = generate_synthetic_benchmark(
+        grid_size=256,
+        wavelength_nm=808.0,
+        pixel_size_um=3.66,
+        ne_peak_cm3=1.0e19,
+        b_peak_mg=0.5,
+        init_angle_deg=5.0,
+    )
+    # Crop width to 200 (< 256) to verify flip_lr runs BEFORE zero-padding on all channels
+    w = 200
+    phase_off = shift_vertical_zero_pad(truth.phase_fringes[:, :w], +24)
+    dens_off = shift_vertical_zero_pad(truth.density_cm3[:, :w], +24)
+    ang_off = shift_vertical_zero_pad(truth.angle_rad[:, :w], +24)
+    if flip_lr:
+        phase_off = np.fliplr(phase_off)
+        dens_off = np.fliplr(dens_off)
+        ang_off = np.fliplr(ang_off)
+
+    cfg = PipelineConfig(
+        mode="plasma_magnetic",
+        name="shifted_axis_test",
+        inputs=InputsConfig(
+            angle_source="interferogram",
+            phase_file=None if use_preloaded_density else "m",
+            density_file="m" if use_preloaded_density else None,
+            shot_image="m",
+            ref_image="m",
+        ),
+        physics=PhysicsConfig(wavelength_nm=808.0, pixel_size_um=3.66),
+        preprocess=PreprocessConfig(
+            grid_size=256,
+            resize_to_grid=False,
+            flip_lr=flip_lr,
+            axis_shift_px=-24,
+            clamp_negative_phase=True,
+            symmetry_half="mean",
+        ),
+        faraday=FaradayConfig(
+            init_angle_deg=5.0,
+            part="down",
+            axis_correction="none",
+            antisymmetric_input=True,
+            ignore_border=True,
+        ),
+        abel=AbelConfig(method="step", magnetic_method="step", boundary_mode="border"),
+        magnetic=MagneticConfig(density_threshold_cm3=1.0e18, ignore_border=True),
+        currents=CurrentsConfig(enabled=False),
+    )
+
+    res = run_pipeline(
+        cfg,
+        phase_override=None if use_preloaded_density else phase_off,
+        density_override=dens_off if use_preloaded_density else None,
+        angle_override=ang_off,
+    )
+
+    mask = truth.density_cm3[:, :w] > 1.5e18
+    m_ne = compare_fields(res.density_cm3[:, :w], truth.density_cm3[:, :w], mask=mask)
+    m_b = compare_fields(res.b_field_mg[:, :w], truth.b_field_mg[:, :w], mask=mask)
+    assert m_ne.rel_l2_pct < 1.5, f"Shifted density mismatch (preloaded={use_preloaded_density}, flip={flip_lr}): {m_ne}"
+    assert m_b.rel_l2_pct < 2.0, f"Shifted B_phi mismatch (preloaded={use_preloaded_density}, flip={flip_lr}): {m_b}"
+
+
+
 
