@@ -661,15 +661,64 @@ def main() -> None:
             step=1.0,
         )
 
-        use_frame_scale = st.checkbox(
-            "Specify full frame extent [μm] instead of μm/px",
-            value=bool(preset_defaults.get("use_frame_scale", False)),
+        dat_dr_um: float | None = None
+        dat_dz_um: float | None = None
+        if x_1d is not None and y_1d is not None and len(x_1d) > 1 and len(y_1d) > 1:
+            dx_c = float(abs(x_1d[1] - x_1d[0]))
+            dy_c = float(abs(y_1d[1] - y_1d[0]))
+            if dx_c > 0 and dy_c > 0 and (abs(dx_c - 1.0) > 1e-3 or abs(dy_c - 1.0) > 1e-3):
+                dat_dz_um, dat_dr_um = dx_c, dy_c
+                st.caption(f"Detected in `.dat` coordinates: dr (Y) = **{dat_dr_um:.4f} μm/px**, dz (Z) = **{dat_dz_um:.4f} μm/px**")
+
+        scale_modes = [
+            "Square pixels [μm/px]",
+            "Separate Y / Z pixel sizes [μm/px]",
+            "Full frame extent Y × Z [μm]",
+        ]
+        default_scale_mode = (
+            "Full frame extent Y × Z [μm]"
+            if preset_defaults.get("use_frame_scale", False)
+            else "Square pixels [μm/px]"
         )
-        if use_frame_scale:
+        scale_mode = st.selectbox(
+            "Spatial calibration mode",
+            scale_modes,
+            index=scale_modes.index(default_scale_mode),
+            help=(
+                "• Square pixels: same μm/px along Y (r) and Z.\n"
+                "• Separate Y / Z: use when density/phase was cropped and stretched anisotropically (e.g. to 1024×1024).\n"
+                "• Full frame extent: total physical frame height Y and width Z in μm."
+            ),
+        )
+        pixel_size_um: float | None = None
+        pixel_size_y_um: float | None = None
+        pixel_size_z_um: float | None = None
+        scale_y_um: float | None = None
+        scale_z_um: float | None = None
+
+        if scale_mode == "Full frame extent Y × Z [μm]":
             c1, c2 = st.columns(2)
             scale_y_um = c1.number_input("Frame height Y [μm]", value=float(preset_defaults.get("scale_y_um", 1670.0)), min_value=1.0)
             scale_z_um = c2.number_input("Frame width Z [μm]", value=float(preset_defaults.get("scale_z_um", 2250.0)), min_value=1.0)
-            pixel_size_um = None
+        elif scale_mode == "Separate Y / Z pixel sizes [μm/px]":
+            c1, c2 = st.columns(2)
+            def_px = float(preset_defaults.get("pixel_size_um", 1.2 if mode == "gas_jet" else 3.66))
+            pixel_size_y_um = c1.number_input(
+                "Y / r pixel size [μm/px]",
+                value=float(dat_dr_um if dat_dr_um is not None else def_px),
+                min_value=0.01,
+                max_value=100.0,
+                step=0.01,
+                format="%.4f",
+            )
+            pixel_size_z_um = c2.number_input(
+                "Z pixel size [μm/px]",
+                value=float(dat_dz_um if dat_dz_um is not None else def_px),
+                min_value=0.01,
+                max_value=100.0,
+                step=0.01,
+                format="%.4f",
+            )
         else:
             pixel_size_um = st.number_input(
                 "Pixel size [μm/px]",
@@ -679,8 +728,6 @@ def main() -> None:
                 step=0.01,
                 format="%.4f",
             )
-            scale_y_um = None
-            scale_z_um = None
 
         tcc_z_px: int | None = None
         if mode == "plasma_density":
@@ -710,10 +757,39 @@ def main() -> None:
         grid_options = [256, 512, 1024]
         default_grid = int(preset_defaults.get("grid_size", 1024))
         grid_size = st.select_slider("Working grid size", options=grid_options, value=default_grid if default_grid in grid_options else 1024)
+        default_resize = bool(preset_defaults.get("resize", mode != "plasma_magnetic"))
         resize_to_grid = st.checkbox(
             "Resize input to working grid (instead of pad/crop)",
-            value=bool(preset_defaults.get("resize", True)),
+            value=default_resize,
+            help=(
+                "OFF (Pad/Crop): preserves 1:1 native pixel scale by padding with zeros — use when density/phase and "
+                "interferograms share the same camera μm/px even if cropped to different sizes.\n"
+                "ON (Resize): stretches/shrinks each array to the working grid and rescales dr, dz proportionally."
+            ),
         )
+        ref_check_arr = raw_phase if raw_phase is not None else raw_density
+        if (
+            mode == "plasma_magnetic"
+            and ref_check_arr is not None
+            and raw_shot_img is not None
+            and ref_check_arr.shape != raw_shot_img.shape
+        ):
+            rh, rw = ref_check_arr.shape
+            sh, sw = raw_shot_img.shape
+            if resize_to_grid and scale_mode == "Square pixels [μm/px]" and pixel_size_um is not None:
+                sugg_dy = pixel_size_um * sh / grid_size
+                sugg_dz = pixel_size_um * sw / grid_size
+                st.warning(
+                    f"Shape mismatch: density/phase is {rh}×{rw}, interferogram is {sh}×{sw} with Resize=ON. "
+                    f"If density was stretched from the {sh}×{sw} interferogram, switch calibration to "
+                    f"**Separate Y / Z** (dr ≈ {sugg_dy:.3f}, dz ≈ {sugg_dz:.3f} μm/px) or **Full frame extent** "
+                    f"({sh * pixel_size_um:.0f} × {sw * pixel_size_um:.0f} μm). "
+                    "If density was zero-padded at native camera scale, uncheck **Resize**."
+                )
+            elif not resize_to_grid:
+                st.caption(
+                    f"Pad/Crop active: density/phase ({rh}×{rw}) and interferogram ({sh}×{sw}) keep 1:1 pixel scale inside {grid_size}×{grid_size}."
+                )
         if st.button("Clear cache", help="Immediately free cached arrays in memory (caches are already capped at 2–3 entries)."):
             st.cache_data.clear()
             st.toast("Cache cleared.")
@@ -732,6 +808,8 @@ def main() -> None:
     phys_cfg = PhysicsConfig(
         wavelength_nm=wavelength_nm,
         pixel_size_um=pixel_size_um,
+        pixel_size_y_um=pixel_size_y_um,
+        pixel_size_z_um=pixel_size_z_um,
         scale_y_um=scale_y_um,
         scale_z_um=scale_z_um,
         tcc_z_px=tcc_z_px,
@@ -863,6 +941,11 @@ def main() -> None:
         grid_tuple = (grid.ny, grid.nz, grid.dr_um, grid.dz_um, grid.z_offset_um)
 
         with view:
+            st.caption(
+                f"Working grid: **{grid.ny} × {grid.nz}** | "
+                f"Effective scale: **dr = {grid.dr_um:.4f} μm/px**, **dz = {grid.dz_um:.4f} μm/px** | "
+                f"Extent: {grid.ny * grid.dr_um:.1f} × {grid.nz * grid.dz_um:.1f} μm"
+            )
             if phase_grid is not None and phase_sym is not None:
                 fig_p_raw = Figure(figsize=(8.2, 4.2))
                 ax_r = fig_p_raw.add_subplot(121)

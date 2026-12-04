@@ -78,8 +78,18 @@ def plot_2d_field(
         im_vmin, im_vmax = None, None
         used_cmap = cmap if cmap is not None else PLASMA_CMAP
     else:
-        im_vmin, im_vmax = vmin, vmax
         used_cmap = cmap if cmap is not None else cm.seismic
+        im_vmin, im_vmax = vmin, vmax
+        # For diverging seismic maps (e.g. Faraday angle), keep 0.0 centered at pure white
+        # so isolated border outliers do not shift the entire frame color.
+        if used_cmap == cm.seismic and im_vmin is None and im_vmax is None:
+            finite = np.abs(data[np.isfinite(data)])
+            if finite.size:
+                v = float(np.percentile(finite, 99.5))
+                if v <= 1e-15:
+                    v = float(np.max(finite))
+                if v > 1e-15:
+                    im_vmin, im_vmax = -v, v
 
     im = ax.imshow(
         data,
