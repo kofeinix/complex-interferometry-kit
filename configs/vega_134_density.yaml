@@ -1,0 +1,46 @@
+# Plasma electron density interferometry for real VEGA/Salamanca shot 134
+mode: plasma_density
+name: vega_134
+
+inputs:
+  base_dir: "134"
+  phase_file: Phase_134.txt
+  phase_format: 2d_txt
+
+physics:
+  wavelength_nm: 808.0
+  # Full raw frame extent (3840 x 5120 px) from VEGA calibration (pals_from_vega.py)
+  scale_y_um: 1670.0
+  scale_z_um: 2250.0
+  tcc_z_px: 2592
+
+preprocess:
+  grid_size: 1024
+  resize_to_grid: true
+  flip_lr: false
+  # Background ROI in resized 1024x1024 coordinates (empty region right of plasma)
+  background_roi: [200, 500, 800, 980]
+  invert_phase_sign: false
+  clamp_negative_phase: true
+  phase_floor: 0.05
+  # Mask out unwrapping artifacts at z < 1000 px and outer y borders
+  zero_z_before: 200
+  zero_y_before: 130
+  zero_y_after: 894
+  blur_kernel: 1
+  blur_passes: 1
+  axis_px: 1650
+  symmetry_half: mean
+  compute_halves: [up, down, mean]
+
+abel:
+  method: step
+  boundary_mode: border
+
+outputs:
+  output_dir: outputs/vega_134
+  save_plots: true
+  save_npz: true
+  save_xyz_dat: false
+  plot_scale: lin
+  density_vmin_cm3: 5.0e18

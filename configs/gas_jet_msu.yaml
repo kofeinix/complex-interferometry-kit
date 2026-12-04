@@ -1,0 +1,40 @@
+# Template configuration for neutral gas-jet interferometry (MSU mode)
+# Explicitly specifies gas_jet mode + Gladstone-Dale constant K_GD [cm^3].
+mode: gas_jet
+name: msu_gas_jet_example
+
+inputs:
+  base_dir: path/to/gas_jet_data
+  phase_file: phase_from_idea.txt
+  phase_format: 2d_txt
+
+physics:
+  wavelength_nm: 800.0
+  pixel_size_um: 1.2
+  gas_species: "N2/Ar (adjust K_GD for your gas)"
+  # Legacy MSU value: 0.16 / (0.15e23) = 1.0667e-23 cm^3
+  gladstone_dale_cm3: 1.0666667e-23
+
+preprocess:
+  grid_size: 1024
+  resize_to_grid: false
+  background_roi: [50, 150, 100, 600]
+  invert_phase_sign: true
+  clamp_negative_phase: true
+  blur_kernel: 10
+  blur_passes: 2
+  symmetry_half: mean
+  compute_halves: [up, down, mean]
+
+abel:
+  method: step
+  boundary_mode: border
+  density_blur_kernel: 5
+
+outputs:
+  output_dir: outputs/gas_jet
+  save_plots: true
+  save_npz: true
+  save_xyz_dat: false
+  plot_scale: lin
+  density_vmax_cm3: 5.0e19

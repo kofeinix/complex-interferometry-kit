@@ -1,0 +1,6 @@
+[server]
+maxUploadSize = 500
+headless = false
+
+[theme]
+base = "light"

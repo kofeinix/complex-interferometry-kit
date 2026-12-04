@@ -1,0 +1,30 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Pipeline outputs & temporary artifacts
+outputs/
+*.npz
+
+# Large local experimental datasets & raw images (not tracked in Git)
+134/
+52991/
+xxyy.dat
+*.tif
+*.tiff
+*.bmp

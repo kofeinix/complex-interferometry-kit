@@ -1,0 +1,66 @@
+# Full complex interferometry run for real PALS shot 52991 (frame 1)
+mode: plasma_magnetic
+name: pals_52991_1
+
+shot:
+  shot_id: "52991"
+  frame: 1
+  catalog_path: pals_shots.yaml
+
+inputs:
+  base_dir: 52991/1_1
+  phase_file: 52991_1_Phase.dat
+  phase_format: xyz_dat
+  # Set density_file to use pre-reconstructed DM directly, or omit/null to Abel-invert phase_file:
+  density_file: 52991_1_DM.dat
+  density_format: xyz_dat
+  angle_source: file
+  angle_file: 52991_1Angle.txt
+  angle_format: xyz_dat
+
+physics:
+  wavelength_nm: 808.0
+  pixel_size_um: 3.6666667
+  use_legacy_constants: false
+
+preprocess:
+  grid_size: 1024
+  resize_to_grid: false
+  symmetry_half: none
+  clamp_negative_phase: true
+
+faraday:
+  part: down
+  axis_correction: exponential
+  exp_coeff: 50.0
+  ignore_border: true
+
+abel:
+  method: linear_mod
+  magnetic_method: linear_mod
+  boundary_mode: border
+
+magnetic:
+  density_threshold_cm3: 1.0e18
+  ignore_border: true
+  negate_b_for_currents: true
+  clamp_positive_b: true
+
+currents:
+  enabled: true
+  electron_direction: true
+  apply_nec_limit: true
+  # Match legacy PALS series where B_phi uses 1e18 and currents are masked at 2e18 cm^-3
+  mask_density_threshold_cm3: 2.0e18
+  cylinder_diameters_um: [300, 500, 1000]
+  verify_circulation: true
+
+outputs:
+  output_dir: outputs/pals_52991_1
+  save_plots: true
+  save_npz: true
+  save_xyz_dat: false
+  plot_scale: log
+  z_axis_limit_um: 1500.0
+  r_axis_limit_um: 1200.0
+  b_vmax_mg: 20.0
