@@ -188,8 +188,8 @@ def plot_currents_1d(result: PipelineResult) -> tuple[Figure, Figure, Figure]:
     return fig_z, fig_r, fig_e
 
 
-def plot_current_vectors(result: PipelineResult, grid_arrows: int = 48) -> Figure:
-    """Create an RZ vector quiver plot separating direct (red) and return (blue) currents."""
+def plot_current_vectors(result: PipelineResult, grid_arrows: int = 34) -> Figure:
+    """Create a publication-grade RZ vector quiver plot separating direct (red) and return (blue) currents."""
     assert result.currents is not None
     cur = result.currents
     grid = result.grid
@@ -205,42 +205,119 @@ def plot_current_vectors(result: PipelineResult, grid_arrows: int = 48) -> Figur
         z_mask = np.ones(grid.nz, dtype=bool)
     if not np.any(r_mask):
         r_mask = np.ones(grid.ny, dtype=bool)
-    # Convert outward radial scalar jr into Cartesian y-direction (flip upper half)
+
+    # Convert outward radial scalar jr into Cartesian y-direction (r < 0 points downward)
     jr_cartesian = cur.jr_masked.copy()
     jr_cartesian[: grid.half_ny, :] *= -1.0
     jz_sub = cur.jz_masked[np.ix_(r_mask, z_mask)]
     jr_sub = jr_cartesian[np.ix_(r_mask, z_mask)]
-
-    jz_ds = resize_2d(jz_sub, (grid_arrows, grid_arrows), order=1)
-    jr_ds = resize_2d(jr_sub, (grid_arrows, grid_arrows), order=1)
-    mag = np.hypot(jz_ds, jr_ds)
-    safe_mag = np.where(mag > 1e7, mag, np.nan)
-    uz = np.nan_to_num(jz_ds / safe_mag, nan=0.0)
-    ur = np.nan_to_num(jr_ds / safe_mag, nan=0.0)
-
     z_vals = grid.z_um[z_mask]
     r_vals = grid.r_um[r_mask]
-    zz, rr = np.meshgrid(
-        np.linspace(float(z_vals[0]), float(z_vals[-1]), grid_arrows),
-        np.linspace(float(r_vals[0]), float(r_vals[-1]), grid_arrows),
+
+    # Auto-crop view tightly around active current region (with 15% margin) so arrows aren't squashed into a corner
+    full_mag = np.hypot(jz_sub, jr_sub)
+    peak_mag = float(np.max(full_mag)) if full_mag.size else 0.0
+    j_floor = max(1e8, peak_mag * 1e-4) if peak_mag > 0 else 1e8
+    active = full_mag > j_floor
+    if np.any(active):
+        act_r = np.flatnonzero(np.any(active, axis=1))
+        act_z = np.flatnonzero(np.any(active, axis=0))
+        r_span_max = float(max(abs(r_vals[act_r[0]]), abs(r_vals[act_r[-1]])))
+        r_view = min(r_lim, max(r_span_max * 1.18, 100.0))
+        z_lo = float(z_vals[0])
+        z_hi = min(float(z_vals[-1]), max(float(z_vals[act_z[-1]]) * 1.18, z_lo + 100.0))
+        z_crop = (z_vals >= z_lo) & (z_vals <= z_hi)
+        r_crop = np.abs(r_vals) <= r_view
+        if np.sum(z_crop) >= 4 and np.sum(r_crop) >= 4:
+            jz_sub = jz_sub[np.ix_(r_crop, z_crop)]
+            jr_sub = jr_sub[np.ix_(r_crop, z_crop)]
+            z_vals = z_vals[z_crop]
+            r_vals = r_vals[r_crop]
+
+    # Sample evenly across the cropped region (preserving aspect ratio for arrow grid density)
+    z_extent = max(float(z_vals[-1] - z_vals[0]), 1.0)
+    r_extent = max(float(r_vals[-1] - r_vals[0]), 1.0)
+    nz_arr = max(12, min(grid_arrows, jz_sub.shape[1]))
+    nr_arr = max(12, min(grid_arrows, jz_sub.shape[0]))
+
+    jz_ds = resize_2d(jz_sub, (nr_arr, nz_arr), order=1)
+    jr_ds = resize_2d(jr_sub, (nr_arr, nz_arr), order=1)
+    mag = np.hypot(jz_ds, jr_ds)
+
+    valid = mag > j_floor
+    safe_mag = np.where(valid, mag, 1.0)
+    uz = np.where(valid, jz_ds / safe_mag, 0.0)
+    ur = np.where(valid, jr_ds / safe_mag, 0.0)
+
+    z_grid = np.linspace(float(z_vals[0]), float(z_vals[-1]), nz_arr)
+    r_grid = np.linspace(float(r_vals[0]), float(r_vals[-1]), nr_arr)
+    zz, rr = np.meshgrid(z_grid, r_grid)
+
+    # Physical cell size of the arrow grid; scale unit arrows to ~0.78 of cell step so they NEVER overshoot
+    dz_step = z_extent / max(nz_arr - 1, 1)
+    dr_step = r_extent / max(nr_arr - 1, 1)
+    u_plot = uz * (0.78 * dz_step)
+    v_plot = ur * (0.78 * dr_step)
+
+    fig = Figure(figsize=(10.2, 5.8))
+    gs = fig.add_gridspec(1, 3, width_ratios=[22, 0.8, 0.8], wspace=0.45)
+    ax = fig.add_subplot(gs[0, 0])
+    pos_mag = mag[valid]
+    if pos_mag.size:
+        vmax = float(np.max(pos_mag))
+        vmin = max(j_floor, float(np.percentile(pos_mag, 5)), vmax * 1e-4)
+        if vmax <= vmin:
+            vmax = vmin * 10.0
+    else:
+        vmin, vmax = 1e9, 1e13
+    norm = colors.LogNorm(vmin=vmin, vmax=vmax)
+
+    # Truncate white bottom of Reds/Blues so low-magnitude arrows stay clearly visible on white background
+    reds_vis = ListedColormap(cm.Reds(np.linspace(0.22, 1.0, 256)))
+    blues_vis = ListedColormap(cm.Blues(np.linspace(0.22, 1.0, 256)))
+
+    dir_m = valid & (jz_ds >= 0.0)
+    ret_m = valid & (jz_ds < 0.0)
+    quiver_kw = dict(
+        angles="xy",
+        scale_units="xy",
+        scale=1.0,
+        pivot="mid",
+        width=0.0032,
+        headwidth=3.6,
+        headlength=4.2,
+        headaxislength=3.7,
+        norm=norm,
     )
 
-    fig = Figure(figsize=(9.0, 6.0))
-    ax = fig.add_subplot(111)
-    pos_mag = mag[mag > 1e7]
-    vmax = float(np.max(pos_mag)) if pos_mag.size else 1e13
-    norm = colors.LogNorm(vmin=1e7, vmax=max(vmax, 1e8))
+    q_dir = None
+    q_ret = None
+    if np.any(dir_m):
+        q_dir = ax.quiver(
+            zz[dir_m], rr[dir_m], u_plot[dir_m], v_plot[dir_m], mag[dir_m], cmap=reds_vis, **quiver_kw
+        )
+    if np.any(ret_m):
+        q_ret = ax.quiver(
+            zz[ret_m], rr[ret_m], u_plot[ret_m], v_plot[ret_m], mag[ret_m], cmap=blues_vis, **quiver_kw
+        )
 
-    q_dir = ax.quiver(zz, rr, uz * (jz_ds > 0), ur * (jz_ds > 0), mag, cmap=cm.Reds, norm=norm, width=0.003)
-    q_ret = ax.quiver(zz, rr, uz * (jz_ds < 0), ur * (jz_ds < 0), mag, cmap=cm.Blues, norm=norm, width=0.003)
-    cb1 = fig.colorbar(q_dir, ax=ax, pad=0.02)
-    cb1.set_label(r"Direct $|j_{rz}|$ [A/m$^2$]", fontsize=10)
-    cb2 = fig.colorbar(q_ret, ax=ax, pad=0.08)
-    cb2.set_label(r"Return $|j_{rz}|$ [A/m$^2$]", fontsize=10)
+    if q_dir is not None:
+        cax1 = fig.add_subplot(gs[0, 1])
+        cb1 = fig.colorbar(q_dir, cax=cax1)
+        cb1.set_label(r"Direct $|j_{rz}|$ [A/m$^2$]", fontsize=10)
+    if q_ret is not None:
+        cax2 = fig.add_subplot(gs[0, 2 if q_dir is not None else 1])
+        cb2 = fig.colorbar(q_ret, cax=cax2)
+        cb2.set_label(r"Return $|j_{rz}|$ [A/m$^2$]", fontsize=10)
+
+    ax.axhline(0.0, color="grey", lw=0.9, ls="--", alpha=0.55)
+    ax.set_xlim(float(z_vals[0]) - 0.5 * dz_step, float(z_vals[-1]) + 0.5 * dz_step)
+    ax.set_ylim(float(r_vals[0]) - 0.5 * dr_step, float(r_vals[-1]) + 0.5 * dr_step)
     ax.set_xlabel(r"z [$\mu$m]", fontsize=12)
     ax.set_ylabel(r"r [$\mu$m]", fontsize=12)
     ax.set_title("Vector current density (RZ)", fontsize=14)
-    fig.tight_layout()
+    ax.grid(True, alpha=0.25)
+    fig.subplots_adjust(left=0.09, right=0.92, top=0.92, bottom=0.11)
     return fig
 
 
