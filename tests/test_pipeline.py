@@ -169,7 +169,7 @@ def test_synthetic_plasma_magnetic_round_trip(wavelength_nm: float):
     assert m_b_exact.rel_l2_pct < 3.0, f"Exact-angle B_phi error too large: {m_b_exact}"
     assert m_circ.max_val_diff_pct < 1.0 and m_circ.pearson_r > 0.99, f"Circulation back-check error: {m_circ}"
 
-    # 2. Full interferogram FFT round-trip (with exponential on-axis correction, as in arXiv:2103.01076)
+    # 2. Full interferogram FFT round-trip (with exponential on-axis correction, as in Phys. Plasmas 28, 102110)
     cfg.faraday.axis_correction = "exponential"
     res_fft = run_pipeline(
         cfg,

@@ -1,4 +1,4 @@
-"""Forward synthetic model and quantitative error metrics (for arXiv:2103.01076 benchmarking)."""
+"""Forward synthetic model and quantitative error metrics (for Phys. Plasmas 28, 102110 benchmarking)."""
 
 from __future__ import annotations
 

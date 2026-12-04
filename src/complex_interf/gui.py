@@ -88,7 +88,7 @@ ABEL_HELP = (
 
 AXIS_CORR_HELP = (
     "Removes spurious non-zero Faraday angle φ(y=0) ≠ 0 on the symmetry axis before dividing by |y|/R:\n"
-    "• exponential: localized exponential decay around y=0 (recommended in arXiv:2103.01076 for FFT ringing).\n"
+    "• exponential: localized exponential decay around y=0 (recommended in Phys. Plasmas 28, 102110 for FFT ringing).\n"
     "• uniform: subtracts a global constant background across the whole frame.\n"
     "• gauss / smooth_rectangle: localized smooth subtraction near y=0.\n"
     "• line_zero: replaces the central band ±w with a linear ramp passing through 0 at y=0.\n"
@@ -377,7 +377,7 @@ def main() -> None:
 
         source_options = ["Drag & Drop files", "Local path / preset"]
         if mode == "plasma_magnetic":
-            source_options.append("Synthetic benchmark (arXiv:2103.01076)")
+            source_options.append("Synthetic benchmark (Phys. Plasmas 28, 102110)")
         data_source = st.radio("Data source", source_options)
 
         raw_phase: np.ndarray | None = None
@@ -392,7 +392,7 @@ def main() -> None:
         preset_defaults: dict[str, Any] = {}
         resolved_inputs = InputsConfig(angle_source="interferogram")
 
-        if data_source == "Synthetic benchmark (arXiv:2103.01076)":
+        if data_source == "Synthetic benchmark (Phys. Plasmas 28, 102110)":
             st.subheader("Synthetic parameters")
             syn_grid = st.select_slider("Synthetic grid size", options=[256, 512], value=512)
             syn_wl = st.number_input("Probe wavelength λ [nm]", value=808.0, min_value=100.0, max_value=2000.0, step=10.0)
@@ -636,7 +636,7 @@ def main() -> None:
         energy_j = None
         cat_phi0 = preset_defaults.get("init_angle_deg", 2.0)
 
-        if catalog and mode == "plasma_magnetic" and data_source != "Synthetic benchmark (arXiv:2103.01076)":
+        if catalog and mode == "plasma_magnetic" and data_source != "Synthetic benchmark (Phys. Plasmas 28, 102110)":
             shot_choices = ["(manual)"] + sorted(catalog.get("shots", {}).keys())
             default_idx = shot_choices.index(shot_id) if shot_id in shot_choices else 0
             sel_shot = st.selectbox("PALS shot catalog (optional)", shot_choices, index=default_idx)
@@ -1956,7 +1956,7 @@ def main() -> None:
     st.divider()
     st.caption(
         "© Iurii Kochetkov · Complex Interferometry Studio · "
-        "Based on arXiv:2103.01076 · Licensed under CC BY-NC-SA 4.0 (non-commercial use)."
+        "Based on [Phys. Plasmas 28, 102110 (2021)](https://pubs.aip.org/aip/pop/article/28/10/102110/107633/Complex-interferometry-of-magnetized-plasma) · Licensed under CC BY-NC-SA 4.0 (non-commercial use)."
     )
 
 

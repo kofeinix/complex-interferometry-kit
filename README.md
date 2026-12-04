@@ -2,7 +2,7 @@
 
 A modular, vectorized Python toolkit and interactive Streamlit application for **complex interferometry of magnetized laser-produced plasmas** and **axisymmetric neutral gas-jet diagnostics**, implementing the physical methodology and accuracy analysis of:
 
-> T. Pisarczyk, O. Renner, R. Dudzak, T. Chodukowski, Z. Rusiniak, J. Dostal, M. Krupka, S. Singh, J. Krasa, **Iu. Kochetkov**, *et al.*, **"Complex interferometry of magnetized plasma: accuracy and limitations"**, [arXiv:2103.01076](https://arxiv.org/abs/2103.01076).
+> **Iu. Kochetkov**, T. Pisarczyk, M. Kalal, T. Chodukowski, A. Zaraś-Szydłowska, Z. Rusiniak, R. Dudzak, J. Dostal, M. Krupka, L. Juha, and Ph. Korneev, **"Complex interferometry of magnetized plasma: Accuracy and limitations"**, [*Physics of Plasmas* **28**, 102110 (2021)](https://pubs.aip.org/aip/pop/article/28/10/102110/107633/Complex-interferometry-of-magnetized-plasma).
 
 ---
 
@@ -145,7 +145,7 @@ Six offset-removal profiles $`w(d)`$ (where $`d = 0`$ at the innermost pixel pai
 
 | Method | Profile / Behavior | Typical Use |
 | :--- | :--- | :--- |
-| `exponential` | $`w(d) = \exp\!\bigl(-k\,d / (N/2 - 0.5)\bigr)`$ | Default (recommended in arXiv:2103.01076); localized decay near axis |
+| `exponential` | $`w(d) = \exp\!\bigl(-k\,d / (N/2 - 0.5)\bigr)`$ | Default (recommended in *Phys. Plasmas* **28**, 102110); localized decay near axis |
 | `uniform` | $`w(d) = 1`$ everywhere | Global constant baseline/analyzer-zero offset |
 | `gauss` | $`w(d) = \exp\!\bigl(-d^2 / (2\sigma^2)\bigr)`$ | Smooth Gaussian localization near $`y = 0`$ |
 | `smooth_rectangle` | Gaussian-smoothed boxcar of half-width $`a`$ | Flat removal in central band $`\pm a`$ |
@@ -359,6 +359,6 @@ The GUI supports **Drag & Drop** uploads, the bundled **`Synthetic example (exam
 **Copyright © Iurii Kochetkov.**
 
 If you use this software in academic research or publications, please cite:
-- T. Pisarczyk, O. Renner, R. Dudzak, T. Chodukowski, Z. Rusiniak, J. Dostal, M. Krupka, S. Singh, J. Krasa, **Iu. Kochetkov**, *et al.*, *"Complex interferometry of magnetized plasma: accuracy and limitations"*, [arXiv:2103.01076](https://arxiv.org/abs/2103.01076) (2021).
+- **Iu. Kochetkov**, T. Pisarczyk, M. Kalal, T. Chodukowski, A. Zaraś-Szydłowska, Z. Rusiniak, R. Dudzak, J. Dostal, M. Krupka, L. Juha, and Ph. Korneev, *"Complex interferometry of magnetized plasma: Accuracy and limitations"*, [*Physics of Plasmas* **28**, 102110 (2021)](https://pubs.aip.org/aip/pop/article/28/10/102110/107633/Complex-interferometry-of-magnetized-plasma), DOI: `10.1063/5.0063162`.
 
 **License:** Licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International Public License ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/))** — see [LICENSE](LICENSE) for full terms. Commercial use requires separate written permission from the author.

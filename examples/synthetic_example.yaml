@@ -1,4 +1,4 @@
-# Ready-to-run synthetic complex interferometry example (arXiv:2103.01076)
+# Ready-to-run synthetic complex interferometry example (Phys. Plasmas 28, 102110 (2021): https://pubs.aip.org/aip/pop/article/28/10/102110/107633/Complex-interferometry-of-magnetized-plasma)
 # Run via: complex-interf run -c examples/synthetic_example.yaml
 mode: plasma_magnetic
 name: synthetic_example

@@ -107,7 +107,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     )
 
     print("=" * 68)
-    print(f"Synthetic round-trip benchmark (arXiv:2103.01076) | grid={args.grid_size}, λ={args.wavelength_nm} nm")
+    print(f"Synthetic round-trip benchmark (Phys. Plasmas 28, 102110) | grid={args.grid_size}, λ={args.wavelength_nm} nm")
     print("=" * 68)
 
     # 1. Exact-angle round-trip (isolates Abel + B_phi accuracy)
@@ -116,7 +116,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
         phase_override=truth.phase_fringes,
         angle_override=truth.angle_rad,
     )
-    # 2. Full interferogram FFT round-trip (uses exponential on-axis correction as in arXiv:2103.01076)
+    # 2. Full interferogram FFT round-trip (uses exponential on-axis correction as in Phys. Plasmas 28, 102110)
     cfg.faraday.axis_correction = "exponential"
     cfg.faraday.fft_border_mode = "mirror"
     res_full = run_pipeline(
@@ -171,7 +171,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--no-plots", action="store_true", help="Skip PNG figure generation.")
     p_run.set_defaults(func=_cmd_run)
 
-    p_bench = sub.add_parser("benchmark", help="Run synthetic round-trip benchmark (arXiv:2103.01076).")
+    p_bench = sub.add_parser("benchmark", help="Run synthetic round-trip benchmark (Phys. Plasmas 28, 102110).")
     p_bench.add_argument("--grid-size", type=int, default=512)
     p_bench.add_argument("--wavelength-nm", type=float, default=808.0)
     p_bench.add_argument("--pixel-size-um", type=float, default=3.66)
