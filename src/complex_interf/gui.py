@@ -664,7 +664,7 @@ def main() -> None:
             st.cache_data.clear()
             st.toast("Cache cleared.")
         st.divider()
-        st.caption("© Iurii Kochetkov\nFor non-commercial research and academic use.")
+        st.caption("© Iurii Kochetkov\nLicensed under CC BY-NC-SA 4.0 (non-commercial use).")
 
     has_phase_or_dens = (raw_phase is not None) or (mode == "plasma_magnetic" and raw_density is not None)
     if not has_phase_or_dens:
@@ -1635,7 +1635,7 @@ def main() -> None:
     st.divider()
     st.caption(
         "© Iurii Kochetkov · Complex Interferometry Studio · "
-        "Based on arXiv:2103.01076 · Non-commercial research and academic use."
+        "Based on arXiv:2103.01076 · Licensed under CC BY-NC-SA 4.0 (non-commercial use)."
     )
 
 

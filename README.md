@@ -303,4 +303,4 @@ The GUI supports **Drag & Drop** uploads, local folders/presets (`PALS 52991/1_1
 If you use this software in academic research or publications, please cite:
 - T. Pisarczyk, O. Renner, R. Dudzak, T. Chodukowski, Z. Rusiniak, J. Dostal, M. Krupka, S. Singh, J. Krasa, **Iu. Kochetkov**, *et al.*, *"Complex interferometry of magnetized plasma: accuracy and limitations"*, [arXiv:2103.01076](https://arxiv.org/abs/2103.01076) (2021).
 
-**License:** Distributed for **non-commercial research and academic use** (see `LICENSE` once selected).
+**License:** Licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International Public License ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/))** — see [LICENSE](LICENSE) for full terms. Commercial use requires separate written permission from the author.

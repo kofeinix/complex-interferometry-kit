@@ -7,6 +7,7 @@ name = "complex-interf"
 version = "0.1.0"
 description = "Complex interferometry pipeline for magnetized plasma and gas-jet diagnostics (density, Faraday rotation, magnetic field, currents)"
 readme = "README.md"
+license = { file = "LICENSE" }
 authors = [
     { name = "Iurii Kochetkov" },
 ]
