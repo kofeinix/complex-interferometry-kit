@@ -486,7 +486,7 @@ def save_all_plots(result: PipelineResult, output_dir: str | Path | None = None)
             plot_2d_field(
                 np.maximum(-cur.jz_masked, 0.0),
                 result.grid,
-                "Return current density $j_z < 0$",
+                "Return axial current density $j_z < 0$",
                 r"$|j_z|$ [A/m$^2$]",
                 scale=scale,
                 vmin=1e9 if scale == "log" else 0.0,
@@ -496,6 +496,36 @@ def save_all_plots(result: PipelineResult, output_dir: str | Path | None = None)
                 annotation=ann,
             ),
             "jz_return",
+        )
+        _save(
+            plot_2d_field(
+                np.maximum(cur.jr_masked, 0.0),
+                result.grid,
+                "Away radial current density $j_r > 0$",
+                r"$j_r$ [A/m$^2$]",
+                scale=scale,
+                vmin=1e9 if scale == "log" else 0.0,
+                cmap=PLASMA_CMAP,
+                z_limit_um=z_lim,
+                r_limit_um=r_lim,
+                annotation=ann,
+            ),
+            "jr_away",
+        )
+        _save(
+            plot_2d_field(
+                np.maximum(-cur.jr_masked, 0.0),
+                result.grid,
+                "Return radial current density $j_r < 0$",
+                r"$|j_r|$ [A/m$^2$]",
+                scale=scale,
+                vmin=1e9 if scale == "log" else 0.0,
+                cmap=PLASMA_CMAP,
+                z_limit_um=z_lim,
+                r_limit_um=r_lim,
+                annotation=ann,
+            ),
+            "jr_return",
         )
         fig_z, fig_r, fig_e = plot_currents_1d(result)
         _save(fig_z, "currents_z")

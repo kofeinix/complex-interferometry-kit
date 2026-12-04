@@ -1667,6 +1667,10 @@ def main() -> None:
                 d3 = cd3.number_input("Ø 3", min_value=0.0, max_value=10000.0, value=1000.0, step=50.0, format="%.0f")
                 cyl_diams = [d for d in (d1, d2, d3) if d > 0.0]
 
+                j_scale = st.radio("Current density color scale", ["log", "lin"], horizontal=True, key="j_scale")
+                j_vmin_exp = st.slider("Min |j| floor log10 [A/m²]", 6.0, 12.0, 9.0, 0.5, key="j_vmin") if j_scale == "log" else 0.0
+                j_vmin = 10.0**j_vmin_exp if j_scale == "log" else 0.0
+
             mag_cfg.negate_b_for_currents = negate_b
             cur_cfg = CurrentsConfig(
                 enabled=True,
@@ -1727,25 +1731,75 @@ def main() -> None:
                 m2.metric("Peak return I_z [MA]", f"{currents_res.i_z_ret.min() / 1e6:.3f}")
                 m3.metric("Total magnetic energy E_B [J]", f"{currents_res.total_energy_j:.4f}")
 
-                fig_cur_z, _, fig_energy = plot_currents_1d(temp_result)
+                fig_cur_z, fig_cur_r, fig_energy = plot_currents_1d(temp_result)
                 st.pyplot(fig_cur_z)
                 _download_fig_button(fig_cur_z, f"{run_name}_currents_z", key="dl_cz")
+
+                st.pyplot(fig_cur_r)
+                _download_fig_button(fig_cur_r, f"{run_name}_currents_r", key="dl_cr")
 
                 st.pyplot(fig_energy)
                 _download_fig_button(fig_energy, f"{run_name}_energy", key="dl_en")
 
-                fig_jz = plot_2d_field(
-                    np.maximum(currents_res.jz_masked, 0.0),
-                    grid,
-                    r"Direct axial current density $j_z > 0$",
-                    r"$j_z$ [A/m$^2$]",
-                    scale="log",
-                    vmin=1e9,
-                    z_limit_um=z_lim_um,
-                    r_limit_um=r_lim_um,
-                )
-                st.pyplot(fig_jz)
-                _download_fig_button(fig_jz, f"{run_name}_jz_direct", key="dl_jz")
+                c_jz1, c_jz2 = st.columns(2)
+                with c_jz1:
+                    fig_jz_dir = plot_2d_field(
+                        np.maximum(currents_res.jz_masked, 0.0),
+                        grid,
+                        r"Direct axial current density $j_z > 0$",
+                        r"$j_z$ [A/m$^2$]",
+                        scale=j_scale,
+                        vmin=j_vmin,
+                        cmap=PLASMA_CMAP,
+                        z_limit_um=z_lim_um,
+                        r_limit_um=r_lim_um,
+                    )
+                    st.pyplot(fig_jz_dir)
+                    _download_fig_button(fig_jz_dir, f"{run_name}_jz_direct", key="dl_jz_dir")
+                with c_jz2:
+                    fig_jz_ret = plot_2d_field(
+                        np.maximum(-currents_res.jz_masked, 0.0),
+                        grid,
+                        r"Return axial current density $j_z < 0$",
+                        r"$|j_z|$ [A/m$^2$]",
+                        scale=j_scale,
+                        vmin=j_vmin,
+                        cmap=PLASMA_CMAP,
+                        z_limit_um=z_lim_um,
+                        r_limit_um=r_lim_um,
+                    )
+                    st.pyplot(fig_jz_ret)
+                    _download_fig_button(fig_jz_ret, f"{run_name}_jz_return", key="dl_jz_ret")
+
+                c_jr1, c_jr2 = st.columns(2)
+                with c_jr1:
+                    fig_jr_away = plot_2d_field(
+                        np.maximum(currents_res.jr_masked, 0.0),
+                        grid,
+                        r"Away radial current density $j_r > 0$",
+                        r"$j_r$ [A/m$^2$]",
+                        scale=j_scale,
+                        vmin=j_vmin,
+                        cmap=PLASMA_CMAP,
+                        z_limit_um=z_lim_um,
+                        r_limit_um=r_lim_um,
+                    )
+                    st.pyplot(fig_jr_away)
+                    _download_fig_button(fig_jr_away, f"{run_name}_jr_away", key="dl_jr_away")
+                with c_jr2:
+                    fig_jr_ret = plot_2d_field(
+                        np.maximum(-currents_res.jr_masked, 0.0),
+                        grid,
+                        r"Return radial current density $j_r < 0$",
+                        r"$|j_r|$ [A/m$^2$]",
+                        scale=j_scale,
+                        vmin=j_vmin,
+                        cmap=PLASMA_CMAP,
+                        z_limit_um=z_lim_um,
+                        r_limit_um=r_lim_um,
+                    )
+                    st.pyplot(fig_jr_ret)
+                    _download_fig_button(fig_jr_ret, f"{run_name}_jr_return", key="dl_jr_ret")
 
                 fig_vec = plot_current_vectors(temp_result)
                 st.pyplot(fig_vec)
