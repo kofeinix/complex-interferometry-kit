@@ -70,7 +70,7 @@ $$
 n_{\text{gas}}(r, z)\,[\text{cm}^{-3}] = \frac{\lambda\,[\text{cm}]}{K_{\text{GD}}\,[\text{cm}^3]}\,\mathcal{A}^{-1}[\delta](r, z)
 $$
 
-In `gas_jet` mode, $`K_{\text{GD}} > 0`$ is strictly validated at startup (for example, $`K_{\text{GD}} \approx 1.0667 \times 10^{-23}\,\text{cm}^3`$ for Ar / N₂ in legacy MSU diagnostics), and all Faraday/magnetic stages are disabled.
+In `gas_jet` mode, $`K_{\text{GD}} > 0`$ is strictly validated at startup (for example, $`K_{\text{GD}} \approx 1.0667 \times 10^{-23}\,\text{cm}^3`$ for Ar / N₂ gas targets), and all Faraday/magnetic stages are disabled.
 
 ---
 
@@ -138,7 +138,7 @@ Because reconstruction divides $`\varphi(y, z)`$ by $`|y| / R`$, any residual DC
 
 The pipeline distinguishes two input geometries:
 - **Antisymmetric inputs** (`antisymmetric_input=True`, automatic for FFT-extracted interferograms): On an even grid of height $`N`$, the virtual symmetry axis $`y = 0`$ lies at $`(N - 1)/2`$ halfway between rows $`N/2 - 1`$ ($`y = -0.5\,\text{px}`$) and $`N/2`$ ($`y = +0.5\,\text{px}`$). The continuous on-axis offset is the midpoint $`C(z) = \frac{1}{2}\bigl(\varphi[N/2-1, z] + \varphi[N/2, z]\bigr)`$. Subtracting $`C(z)\,w(d)`$ with $`w(0) = 1`$ forces $`\varphi(y = 0, z) = 0`$ **exactly** while preserving the smooth physical linear crossing $`\pm\varepsilon`$ at $`y = \pm 0.5\,\text{px}`$, and flips the upper half sign when `part="up"` or `"both"`.
-- **Pre-mirrored symmetric inputs** (`antisymmetric_input=False`, e.g. legacy `52991_1Angle.txt`): Both halves share the same sign, so each half's innermost pixel is zeroed directly.
+- **Pre-mirrored symmetric inputs** (`antisymmetric_input=False`, e.g. pre-symmetrized angle files): Both halves share the same sign, so each half's innermost pixel is zeroed directly.
 
 Six offset-removal profiles $`w(d)`$ (where $`d = 0`$ at the innermost pixel pair) are implemented:
 
@@ -158,12 +158,12 @@ Each column is normalized as $`S_\varphi(y, z) = \varphi_{\text{corr}}(y, z) / (
 
 ### 1.7 Axisymmetric Inverse Abel Transform & Automatic Subpixel Alignment
 
-All four inverse Abel methods from the original codebase are implemented in fully vectorized matrix form (`scipy.linalg.solve_triangular` with LRU-cached radial operators):
+Four inverse Abel schemes are implemented in fully vectorized matrix form (`scipy.linalg.solve_triangular` with LRU-cached radial operators):
 
-1. **`step`** *(legacy #1, Bokasten)*: Piecewise-constant annular shells; fast and numerically robust against noise.
-2. **`linear_mod`** *(legacy #2)*: Piecewise-linear radial shells with exact logarithmic chord weights; highest accuracy on smooth profiles.
-3. **`gegenbauer`** *(legacy #3)*: Projection onto even Gegenbauer polynomials $`C_{2j}^{(3/2)}(x)`$; inherently smooths high-frequency noise.
-4. **`gradient`** *(legacy #4)*: Direct integration of the classical formula $`f(r) = -\frac{1}{\pi}\int_r^R \frac{S'(y)\,dy}{\sqrt{y^2 - r^2}}`$ using exact analytical $`\mathrm{arccosh}`$ shell integrals.
+1. **`step`** *(Bokasten piecewise-constant)*: Piecewise-constant annular shells; fast and numerically robust against noise.
+2. **`linear_mod`** *(modified piecewise-linear)*: Piecewise-linear radial shells with exact logarithmic chord weights; highest accuracy on smooth profiles.
+3. **`gegenbauer`**: Projection onto even Gegenbauer polynomials $`C_{2j}^{(3/2)}(x)`$; inherently smooths high-frequency noise.
+4. **`gradient`**: Direct integration of the classical formula $`f(r) = -\frac{1}{\pi}\int_r^R \frac{S'(y)\,dy}{\sqrt{y^2 - r^2}}`$ using exact analytical $`\mathrm{arccosh}`$ shell integrals.
 
 **Automatic subpixel grid alignment (`auto_subpixel=True`):**
 Even-sized arrays symmetrized around $`(N-1)/2`$ have nodes at half-integer radii $`r_k = (k + 0.5)\Delta r`$, whereas `step` and `linear_mod` expect integer impact-parameter nodes $`y_i = i\,\Delta r`$ (`step` outputs at shell midpoints $`k + 0.5`$; `linear_mod` outputs at integer nodes $`k`$). `abel_invert_2d` automatically detects half-pixel symmetry by comparing $`\|S[N/2-1] - S[N/2]\|`$ against $`\|S[N/2-1] - S[N/2+1]\|`$, shifts inputs by $`+0.5\,\text{px}`$ onto integer nodes (and resamples `linear_mod` output back by $`-0.5\,\text{px}`$ onto $`r_k = (k + 0.5)\Delta r`$), eliminating the ~5–10% on-axis discretization bias without requiring any manual checkbox.
@@ -195,7 +195,7 @@ $$
 - At the innermost radial node $`r_0 = 0.5\Delta r`$, exact cylindrical symmetry ($`r B_\varphi = 0`$ at $`r = 0`$) gives $`j_z(r_0) = (B_1 + B_0)/(\mu_0 \Delta r)`$, which is exact to machine precision for uniform axial current density.
 - At pixels adjacent to the outer mask edge, **interior one-sided differences** are used so the mask drop $`B_\varphi \to 0`$ never creates a spurious return-current sheet; thus the true **net axial current** $`I_{\text{net}}(z) = I_{\text{dir}}(z) + I_{\text{ret}}(z) = (2\pi/\mu_0) R B_\varphi(R)`$ is preserved.
 - **Sign conventions:** Optional `negate_b_for_currents` ($`\nabla \times (-B_\varphi)`$) handles analyzer/half-plane sign conventions, and `electron_direction` plots $`-\mathbf{j}`$ (actual electron flow velocity direction).
-- **Separate current density mask threshold (`mask_density_threshold_cm3`):** Allows matching legacy PALS series where $`B_\varphi`$ is masked at $`1\times 10^{18}\,\text{cm}^{-3}`$ while currents are evaluated inside $`n_e > 2\times 10^{18}\,\text{cm}^{-3}`$.
+- **Separate current density mask threshold (`mask_density_threshold_cm3`):** Allows applying a stricter density cutoff for currents (e.g. $`n_e > 2\times 10^{18}\,\text{cm}^{-3}`$) than for $`B_\varphi`$ ($`n_e > 1\times 10^{18}\,\text{cm}^{-3}`$) to suppress outer-rim noise in integral currents.
 - **Relativistic physical current cap (`apply_nec_limit=True`):** Pixels where $`|j_z|`$ or $`|j_r|`$ exceeds the physical upper bound $`j_{\max} = e n_e c`$ (all local electrons moving at the speed of light $`c`$; $`\approx 4.803 \times 10^{13}\,\text{A/m}^2`$ at $`n_e = 10^{18}\,\text{cm}^{-3}`$) are masked out.
 
 **Integrated quantities & self-consistency check:**
@@ -232,15 +232,15 @@ $$
 | $`B_\varphi`$ (full FFT → Abel) | `16.72%` | `18.30%` | `0.96903` | `0.98166` |
 | Ampère circulation check ($`j_z \to B_\varphi`$) | `0.05%` | `0.05%` | `1.00000` | `1.00000` |
 
-**Real experimental parity:**
-- **PALS shot `52991/1_1`** (1024 × 1024, $`\lambda = 808\,\text{nm}`$): $`B_\varphi`$ vs legacy golden data (`n_e > 2e18`): `r = 0.9950`, `SSIM = 0.9985`; currents at $`2\times 10^{18}\,\text{cm}^{-3}`$ mask vs golden `CurrDens_Z.dat`: `I_dir` `r = 0.99975` (`1.97%`), `I_ret` `r = 0.99978` (`1.51%`), `I_net` `r = 0.99801` (`4.94%`).
-- **VEGA shot `134`** (3840 × 5120, $`\lambda = 808\,\text{nm}`$, `plasma_density`): $`n_e`$ vs golden `result_mean.dat`: `r = 0.9988`.
+**Experimental validation:**
+- **PALS shot `52991/1_1`** (1024 × 1024, $`\lambda = 808\,\text{nm}`$): $`B_\varphi`$ vs reference reconstruction (`n_e > 2e18`): `r = 0.9950`, `SSIM = 0.9985`; currents at $`2\times 10^{18}\,\text{cm}^{-3}`$ mask: `I_dir` `r = 0.99975` (`1.97%`), `I_ret` `r = 0.99978` (`1.51%`), `I_net` `r = 0.99801` (`4.94%`).
+- **VEGA shot `134`** (3840 × 5120, $`\lambda = 808\,\text{nm}`$, `plasma_density`): $`n_e`$ vs reference reconstruction: `r = 0.9988`.
 
 ---
 
 ## 2. Architecture & Code Overview
 
-The codebase is organized as a clean `src`-layout Python package with **no external Windows binaries** (`AbelFFTC.exe`, `CURRENT_limR.exe`, and dummy `xxyy.dat` coordinate files are completely eliminated; the 22 original 2018–2024 scripts are archived under `legacy/`).
+The codebase is organized as a pure-Python `src`-layout package relying solely on standard scientific Python libraries (`numpy`, `scipy`, `matplotlib`, `pillow`, `pyyaml`, and `streamlit` for the GUI).
 
 ```text
 ├── configs/
@@ -261,9 +261,8 @@ The codebase is organized as a clean `src`-layout Python package with **no exter
 │   ├── plotting.py            # Reusable Matplotlib Figure builders (log/lin heatmaps, 1D curves, RZ quiver)
 │   ├── cli.py                 # CLI entry point: `complex-interf run | benchmark | gui`
 │   └── gui.py                 # Interactive Streamlit Studio (shared steps + bounded @st.cache_data)
-├── tests/
-│   └── test_pipeline.py       # 53 unit & integration tests (Abel, synthetic, axis zeroing, currents, I/O)
-└── legacy/                    # Archived original 2018–2024 scripts (read-only reference)
+└── tests/
+    └── test_pipeline.py       # 53 unit & integration tests (Abel, synthetic, axis zeroing, currents, I/O)
 ```
 
 **Design highlights:**
