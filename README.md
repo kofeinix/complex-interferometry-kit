@@ -21,6 +21,7 @@ A modular, vectorized Python toolkit and interactive Streamlit application for *
    - [1.10 Physical Constants & Accuracy Benchmarks](#110-physical-constants--accuracy-benchmarks)
 2. [Architecture & Code Overview](#2-architecture--code-overview)
 3. [Diagnostic Modes & Input/Output Contracts](#3-diagnostic-modes--inputoutput-contracts)
+   - [3.1 Spatial Calibration, Padding vs. Resizing & Mismatched Input Sizes](#31-spatial-calibration-padding-vs-resizing--mismatched-input-sizes)
 4. [Quick Start (Installation, GUI, CLI & Tests)](#4-quick-start-installation-gui-cli--tests)
 5. [Copyright, Citation & License](#5-copyright-citation--license)
 
@@ -285,6 +286,20 @@ The codebase is organized as a pure-Python `src`-layout package relying solely o
 | `plasma_magnetic` | Unwrapped IDEA phase (or pre-reconstructed `_DM.dat`) + either `(shot, ref)` interferograms or pre-extracted angle file | $`\lambda`$, pixel scale (or frame extent), $`\varphi_0`$ (for interferograms) | $`n_e(r,z)`$, $`N_e(z)`$, $`\varphi(y,z)`$, $`B_\varphi(r,z)`$, $`j_z, j_r`$, $`I_z, I_r`$, $`E_B`$, Ampère check |
 | `plasma_density` | Unwrapped IDEA phase (`.txt` / `.dat`) | $`\lambda`$, pixel scale (optional `tcc_z_px`) | $`n_e(r,z)`$, $`N_e(z)`$, $`N_{\text{tot}}`$ (optional before/after TCC) |
 | `gas_jet` | Unwrapped IDEA phase (`.txt` / `.dat`) | $`\lambda`$, pixel scale, Gladstone–Dale $`K_{\text{GD}}`$ | Neutral gas density $`n_{\text{gas}}(r,z)`$ |
+
+### 3.1 Spatial Calibration, Padding vs. Resizing & Mismatched Input Sizes
+
+When combining cropped polaro-interferograms (e.g. `724 × 582` at camera pixel size $`p\,\mu\text{m/px}`$) with an unwrapped phase or pre-reconstructed density file on a `1024 × 1024` working grid, choose the **Resize** toggle and **Spatial calibration mode** according to how the phase/density file was prepared:
+
+| Scenario | `Resize input to working grid` | Spatial Calibration Mode | Resulting Working Grid Scale |
+| :--- | :---: | :--- | :--- |
+| **1. Matching cropped matrices**<br>Interferograms `724 × 582` + phase/density `724 × 582` | **OFF** *(Pad/Crop)* | `Square pixels [μm/px]` = $`p`$ | Both zero-padded to `1024 × 1024` with native 1:1 scale $`dr = dz = p`$ |
+| **2. Stretched density/phase**<br>Interferograms `724 × 582` + density/phase **stretched** to `1024 × 1024` (same physical FOV) | **ON** *(Resize)* | **Option A:** `Separate Y / Z pixel sizes [μm/px]` (auto-detected if `.dat` stores physical μm)<br>**Option B:** `Full frame extent Y × Z [μm]` = $`724 p \times 582 p`$ | Interferograms stretched identically to `1024 × 1024`; anisotropic scale $`dr = 724 p / 1024`$, $`dz = 582 p / 1024`$ |
+| **3. Zero-padded density/phase**<br>Interferograms `724 × 582` + density/phase **zero-padded** to `1024 × 1024` at native pixel scale | **OFF** *(Pad/Crop)* | `Square pixels [μm/px]` = $`p`$ | Interferograms zero-padded to `1024 × 1024`; both share exact 1:1 scale $`dr = dz = p`$ |
+
+**How to verify quickly in the GUI:**
+- When a 3-column `.dat` file contains physical coordinates, the sidebar displays `Detected in .dat coordinates: dr (Y) = ..., dz (Z) = ...` ($`dr \ne dz`$ indicates stretched Scenario 2; $`dr = dz = p`$ indicates zero-padded Scenario 3).
+- Step 1 always displays the active effective grid spacing (`dr`, `dz`, and total extent in μm), and comparing the plasma outline in Step 2 (density) against Step 3 (Faraday angle) immediately confirms geometric alignment.
 
 ---
 
