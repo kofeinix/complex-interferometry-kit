@@ -423,13 +423,67 @@ def main() -> None:
 
         elif data_source == "Local path / preset":
             presets = ["Custom path"]
+            if Path("examples/shot_interferogram.png").exists() and Path("examples/plasma_phase.txt").exists():
+                presets.insert(0, "Synthetic example (examples/ folder)")
             if Path("52991/1_1/52991_1_DM.dat").exists() and mode == "plasma_magnetic":
                 presets.insert(0, "PALS 52991/1_1 (local folder)")
             if Path("134/Phase_134.txt").exists() and mode in ("plasma_density", "gas_jet"):
                 presets.insert(0, "VEGA 134 (local folder)")
             chosen_preset = st.selectbox("Preset", presets, key=f"preset_{mode}")
 
-            if chosen_preset == "PALS 52991/1_1 (local folder)":
+            if chosen_preset == "Synthetic example (examples/ folder)":
+                use_ex_dens = False
+                if mode == "plasma_magnetic" and Path("examples/plasma_density.dat").exists():
+                    use_ex_dens = st.checkbox(
+                        "Use pre-reconstructed plasma_density.dat (skip density Abel)",
+                        value=False,
+                    )
+                if use_ex_dens:
+                    raw_density, x_1d, y_1d = _load_array_from_path(
+                        "examples/plasma_density.dat", _file_mtime("examples/plasma_density.dat"), "xyz_dat"
+                    )
+                raw_phase, px_x, px_y = _load_array_from_path(
+                    "examples/plasma_phase.txt", _file_mtime("examples/plasma_phase.txt"), "2d_txt"
+                )
+                if x_1d is None:
+                    x_1d, y_1d = px_x, px_y
+                if mode == "plasma_magnetic":
+                    raw_shot_img = _load_image_from_path(
+                        "examples/shot_interferogram.png", _file_mtime("examples/shot_interferogram.png")
+                    )
+                    raw_ref_img = _load_image_from_path(
+                        "examples/ref_interferogram.png", _file_mtime("examples/ref_interferogram.png")
+                    )
+                    angle_source = "interferogram"
+                resolved_inputs = InputsConfig(
+                    base_dir="examples",
+                    phase_file="plasma_phase.txt",
+                    phase_format="2d_txt",
+                    density_file="plasma_density.dat" if use_ex_dens else None,
+                    density_format="xyz_dat",
+                    angle_source="interferogram",
+                    shot_image="shot_interferogram.png" if mode == "plasma_magnetic" else None,
+                    ref_image="ref_interferogram.png" if mode == "plasma_magnetic" else None,
+                )
+                preset_defaults = {
+                    "name": "synthetic_example",
+                    "wavelength_nm": 808.0,
+                    "pixel_size_um": 3.66,
+                    "grid_size": 256,
+                    "resize": False,
+                    "symmetry_half": "none",
+                    "init_angle_deg": 5.0,
+                    "fft_wy": 16,
+                    "fft_wz": 10,
+                    "fft_border": 64,
+                    "fft_border_mode": "mirror",
+                    "fft_window_shape": "tukey",
+                    "axis_correction": "exponential",
+                    "antisymmetric_input": True,
+                    "negate_b_for_currents": False,
+                    "clamp_positive_b": True,
+                }
+            elif chosen_preset == "PALS 52991/1_1 (local folder)":
                 use_dm_directly = st.checkbox(
                     "Use pre-reconstructed 52991_1_DM.dat (skip density Abel)",
                     value=False,

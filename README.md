@@ -248,6 +248,12 @@ The codebase is organized as a pure-Python `src`-layout package relying solely o
 │   ├── pals_52991.yaml        # Example full plasma_magnetic config (PALS 52991)
 │   ├── vega_134_density.yaml  # Example plasma_density config (VEGA 134 with TCC)
 │   └── gas_jet_msu.yaml       # Example gas_jet config (Gladstone-Dale K_GD)
+├── examples/
+│   ├── shot_interferogram.png # Synthetic plasma polaro-interferogram (16-bit PNG)
+│   ├── ref_interferogram.png  # Synthetic reference interferogram (16-bit PNG)
+│   ├── plasma_density.dat     # Synthetic electron density n_e(r, z) (3-col .dat)
+│   ├── plasma_phase.txt       # Synthetic unwrapped phase shift δ(y, z) (2D .txt)
+│   └── synthetic_example.yaml # Ready-to-run config for the bundled synthetic example
 ├── src/complex_interf/
 │   ├── constants.py           # Wavelength-parameterized CODATA constants
 │   ├── config.py              # Typed dataclasses, YAML loader, strict mode validation
@@ -301,13 +307,13 @@ uv pip install --python .venv/bin/python -e ".[dev,gui]"
 .venv/bin/streamlit run src/complex_interf/gui.py
 ```
 
-The GUI supports **Drag & Drop** uploads, local folders/presets (`PALS 52991/1_1`, `VEGA 134`), and an interactive **Synthetic benchmark** mode with live step-by-step inspection across 7 tabs.
+The GUI supports **Drag & Drop** uploads, the bundled **`Synthetic example (examples/ folder)`** preset, local experiment paths, and an interactive **Synthetic benchmark** mode with live step-by-step inspection across 7 tabs.
 
 ### CLI Usage
 
 ```bash
-# Run a configured experiment
-.venv/bin/complex-interf run -c configs/pals_52991.yaml
+# Run the bundled synthetic example out of the box
+.venv/bin/complex-interf run -c examples/synthetic_example.yaml
 
 # Run the synthetic round-trip benchmark
 .venv/bin/complex-interf benchmark --grid-size 512 --wavelength-nm 808 --no-plots

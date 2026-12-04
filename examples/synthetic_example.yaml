@@ -1,0 +1,66 @@
+# Ready-to-run synthetic complex interferometry example (arXiv:2103.01076)
+# Run via: complex-interf run -c examples/synthetic_example.yaml
+mode: plasma_magnetic
+name: synthetic_example
+
+inputs:
+  base_dir: examples
+  phase_file: plasma_phase.txt
+  phase_format: 2d_txt
+  # Uncomment density_file below to bypass density Abel inversion and load plasma_density.dat directly:
+  # density_file: plasma_density.dat
+  # density_format: xyz_dat
+  angle_source: interferogram
+  shot_image: shot_interferogram.png
+  ref_image: ref_interferogram.png
+
+physics:
+  wavelength_nm: 808.0
+  pixel_size_um: 3.66
+
+preprocess:
+  grid_size: 256
+  resize_to_grid: false
+  symmetry_half: none
+  clamp_negative_phase: true
+
+faraday:
+  init_angle_deg: 5.0
+  analyzer_convention: crossed_plus
+  brightness_roi: [0, 40, 180, 240]
+  fft_window_y: 16
+  fft_window_z: 10
+  fft_window_shape: tukey
+  fft_border_px: 64
+  fft_border_mode: mirror
+  part: down
+  axis_correction: exponential
+  exp_coeff: 30.0
+  ignore_border: true
+  antisymmetric_input: true
+
+abel:
+  method: linear_mod
+  magnetic_method: linear_mod
+  boundary_mode: border
+
+magnetic:
+  density_threshold_cm3: 1.0e18
+  ignore_border: true
+  negate_b_for_currents: false
+  clamp_positive_b: true
+
+currents:
+  enabled: true
+  electron_direction: true
+  apply_nec_limit: true
+  cylinder_diameters_um: [150, 300, 500]
+  verify_circulation: true
+
+outputs:
+  output_dir: outputs/synthetic_example
+  save_plots: true
+  save_npz: true
+  save_xyz_dat: false
+  plot_scale: lin
+  b_vmax_mg: 0.7
