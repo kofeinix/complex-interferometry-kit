@@ -1248,7 +1248,21 @@ def main() -> None:
                         bright_roi = [by0, by1, bz0, bz1]
 
                     invert_angle_sign = st.checkbox("Invert angle sign (-φ)", value=False)
-                    clamp_pos_angle = st.checkbox("Clamp negative angle to 0 (φ > 0)", value=False)
+                    clamp_pos_angle = st.checkbox(
+                        "Clamp negative angle to 0 (φ > 0)",
+                        value=False,
+                        help=(
+                            "Sets φ < 0 to 0 before Step 4. Caution: raw interferogram Faraday angles are "
+                            "antisymmetric (+φ on one side of y = 0, -φ on the other), so enabling this erases "
+                            "the negative half-plane and automatically disables antisymmetric-input mode on Step 4."
+                        ),
+                    )
+                    if clamp_pos_angle:
+                        st.warning(
+                            "Clamping φ < 0 to 0 zeroes out the negative half-plane of an antisymmetric interferogram "
+                            "Faraday map. On Step 4, select the non-zero half-plane (`down` or `up`); leave this "
+                            "unchecked to average both halves."
+                        )
 
                 bright_roi_tuple = tuple(bright_roi) if bright_roi is not None else None
                 shot_norm, gamma, b_scale, ang_native, clipped_pct = _cached_faraday_fft(
@@ -1274,7 +1288,7 @@ def main() -> None:
                     fft_border_mode=fft_border_mode,  # type: ignore[arg-type]
                     invert_angle_sign=invert_angle_sign,
                     clamp_positive_angle=clamp_pos_angle,
-                    antisymmetric_input=True,
+                    antisymmetric_input=not clamp_pos_angle,
                 )
                 angle_raw, align_warning = step_align_angle(
                     ang_native,
@@ -1339,7 +1353,7 @@ def main() -> None:
                     init_angle_deg=float(cat_phi0),
                     invert_angle_sign=invert_angle_sign,
                     clamp_positive_angle=clamp_pos_angle,
-                    antisymmetric_input=bool(preset_defaults.get("antisymmetric_input", False)),
+                    antisymmetric_input=bool(preset_defaults.get("antisymmetric_input", False)) and not clamp_pos_angle,
                 )
                 angle_raw, align_warning = step_align_angle(
                     raw_angle,
@@ -1391,7 +1405,8 @@ def main() -> None:
                 antisym_in = st.checkbox(
                     "Input angle is antisymmetric across y = 0",
                     value=bool(faraday_cfg.antisymmetric_input),
-                    help="Enable for raw FFT-extracted interferogram angles (top and bottom halves have opposite sign) so 'up' and 'both' match the sign of 'down'. Disable for pre-mirrored files like 52991_1Angle.txt.",
+                    key=f"antisym_in_{angle_source}_{clamp_pos_angle}",
+                    help="Enable for raw FFT-extracted interferogram angles (top and bottom halves have opposite sign) so 'up' and 'both' match the sign of 'down'. Disable for pre-mirrored files like 52991_1Angle.txt or when φ < 0 is clamped to 0.",
                 )
                 ignore_border_f = st.checkbox(
                     "Normalize radius R to frame edge (ignore plasma contour)",
@@ -1440,15 +1455,35 @@ def main() -> None:
 
                 fig_cmp4 = Figure(figsize=(8.6, 3.4))
                 ax1 = fig_cmp4.add_subplot(121)
-                ax1.plot(grid.r_um, angle_raw[:, z_sl4], label="Before correction", lw=1.6, alpha=0.8)
-                ax1.plot(grid.r_um, prepared_angle.angle_modified[:, z_sl4], label=f"After ({axis_corr}, {part})", lw=2.0)
-                ax1.axhline(0, color="grey", lw=0.9)
-                ax1.axvline(0, color="grey", lw=0.9, ls="--")
+                if part == "down":
+                    ax1.axvspan(-zoom_r_um, 0.0, color="grey", alpha=0.08, zorder=0)
+                elif part == "up":
+                    ax1.axvspan(0.0, zoom_r_um, color="grey", alpha=0.08, zorder=0)
+                ax1.plot(
+                    grid.r_um,
+                    prepared_angle.angle_modified[:, z_sl4],
+                    label=f"After ({axis_corr}, {part})",
+                    color="#ff7f0e",
+                    lw=2.6,
+                    alpha=0.85,
+                    zorder=2,
+                )
+                ax1.plot(
+                    grid.r_um,
+                    angle_raw[:, z_sl4],
+                    label="Before correction",
+                    color="#1f77b4",
+                    lw=1.4,
+                    alpha=0.95,
+                    zorder=4,
+                )
+                ax1.axhline(0, color="grey", lw=0.9, zorder=1)
+                ax1.axvline(0, color="grey", lw=0.9, ls="--", zorder=1)
                 ax1.set_xlim(-zoom_r_um, zoom_r_um)
                 ax1.set_title(f"Faraday angle φ(y) at z={grid.z_um[z_sl4]:.0f} μm")
-                ax1.set_xlabel("y [μm]")
+                ax1.set_xlabel("y [μm]  (< 0: up | > 0: down)")
                 ax1.set_ylabel("φ [rad]")
-                ax1.legend(fontsize=9)
+                ax1.legend(fontsize=8.5)
                 ax1.grid(True, alpha=0.3)
 
                 ax2 = fig_cmp4.add_subplot(122)
