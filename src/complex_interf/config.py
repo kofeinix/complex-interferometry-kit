@@ -149,6 +149,8 @@ class FaradayConfig:
     # Sign & post-processing of angle array
     invert_angle_sign: bool = False
     clamp_positive_angle: bool = False
+    # Horizontal Z shift [px] on the working grid (+z right, -z left) to align cropped Faraday maps with phase/density
+    z_shift_px: int = 0
     # Symmetry half used to build S(y) = φ(y) / (y / R): "up" (Sleft) or "down" (Sright)
     part: Literal["up", "down", "both"] = "down"
     axis_correction: AxisCorrectionType = "exponential"

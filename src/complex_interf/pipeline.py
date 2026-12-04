@@ -31,6 +31,7 @@ from complex_interf.grid import (
     extract_mask_contour,
     fit_to_grid,
     resize_2d,
+    shift_horizontal_zero_pad,
     shift_vertical_zero_pad,
 )
 from complex_interf.io import load_array, load_image, save_xyz_dat
@@ -265,6 +266,8 @@ def step_align_angle(
     angle_raw = to_target_grid(arr, prep_cfg.grid_size, prep_cfg.resize_to_grid)
     if prep_cfg.axis_shift_px != 0:
         angle_raw = shift_vertical_zero_pad(angle_raw, prep_cfg.axis_shift_px)
+    if faraday_cfg.z_shift_px != 0:
+        angle_raw = shift_horizontal_zero_pad(angle_raw, faraday_cfg.z_shift_px)
     if faraday_cfg.invert_angle_sign:
         angle_raw = -angle_raw
     if faraday_cfg.clamp_positive_angle:

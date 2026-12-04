@@ -1248,6 +1248,24 @@ def main() -> None:
                         bright_roi = [by0, by1, bz0, bz1]
 
                     invert_angle_sign = st.checkbox("Invert angle sign (-φ)", value=False)
+                    angle_z_shift_px = int(
+                        st.slider(
+                            "Horizontal Z shift (angle vs density) [px]",
+                            -grid_size // 4,
+                            grid_size // 4,
+                            0,
+                            help=(
+                                "Shifts the Faraday angle horizontally along z (+ shifts right away from target, "
+                                "− shifts left toward target, zero-padded) to align cropped interferograms with phase/density."
+                            ),
+                            key="ang_z_shift_interf",
+                        )
+                    )
+                    overlay_plasma_contour = st.checkbox(
+                        "Overlay plasma boundary (n_e > 10¹⁸) for alignment",
+                        value=angle_z_shift_px != 0,
+                        key="ang_contour_interf",
+                    )
                     clamp_pos_angle = st.checkbox(
                         "Clamp negative angle to 0 (φ > 0)",
                         value=False,
@@ -1288,6 +1306,7 @@ def main() -> None:
                     fft_border_mode=fft_border_mode,  # type: ignore[arg-type]
                     invert_angle_sign=invert_angle_sign,
                     clamp_positive_angle=clamp_pos_angle,
+                    z_shift_px=angle_z_shift_px,
                     antisymmetric_input=not clamp_pos_angle,
                 )
                 angle_raw, align_warning = step_align_angle(
@@ -1331,11 +1350,22 @@ def main() -> None:
                     fig_angle_raw = plot_2d_field(
                         angle_raw,
                         grid,
-                        "Extracted Faraday rotation angle φ(y, z)",
+                        "Extracted Faraday rotation angle φ(y, z)" + (f" (Δz = {angle_z_shift_px:+d} px)" if angle_z_shift_px else ""),
                         r"$\varphi$ [rad]",
                         scale="lin",
                         y_label=r"y [$\mu$m]",
                     )
+                    if overlay_plasma_contour and density is not None:
+                        ax_ang = fig_angle_raw.axes[0]
+                        ax_ang.contour(
+                            grid.z_um,
+                            grid.r_um[::-1],
+                            (density > 1e18).astype(float),
+                            levels=[0.5],
+                            colors="black",
+                            linewidths=1.2,
+                            linestyles="--",
+                        )
                     st.pyplot(fig_angle_raw)
                     if synth_truth is not None:
                         m_a = compare_fields(angle_raw, synth_truth.angle_rad, mask=synth_truth.density_cm3 > 1e18)
@@ -1348,11 +1378,27 @@ def main() -> None:
                 c_f, c_v = st.columns([1, 2.2])
                 with c_f:
                     invert_angle_sign = st.checkbox("Invert angle sign (-φ)", value=False)
+                    angle_z_shift_px = int(
+                        st.slider(
+                            "Horizontal Z shift (angle vs density) [px]",
+                            -grid_size // 4,
+                            grid_size // 4,
+                            0,
+                            help="Shifts the loaded Faraday angle horizontally along z (zero-padded) to align with phase/density.",
+                            key="ang_z_shift_file",
+                        )
+                    )
+                    overlay_plasma_contour = st.checkbox(
+                        "Overlay plasma boundary (n_e > 10¹⁸) for alignment",
+                        value=angle_z_shift_px != 0,
+                        key="ang_contour_file",
+                    )
                     clamp_pos_angle = st.checkbox("Clamp negative angle to 0", value=False)
                 faraday_cfg = FaradayConfig(
                     init_angle_deg=float(cat_phi0),
                     invert_angle_sign=invert_angle_sign,
                     clamp_positive_angle=clamp_pos_angle,
+                    z_shift_px=angle_z_shift_px,
                     antisymmetric_input=bool(preset_defaults.get("antisymmetric_input", False)) and not clamp_pos_angle,
                 )
                 angle_raw, align_warning = step_align_angle(
@@ -1364,8 +1410,24 @@ def main() -> None:
                 )
                 with c_v:
                     fig_angle_raw = plot_2d_field(
-                        angle_raw, grid, "Loaded Faraday rotation angle φ(y, z)", r"$\varphi$ [rad]", scale="lin", y_label=r"y [$\mu$m]"
+                        angle_raw,
+                        grid,
+                        "Loaded Faraday rotation angle φ(y, z)" + (f" (Δz = {angle_z_shift_px:+d} px)" if angle_z_shift_px else ""),
+                        r"$\varphi$ [rad]",
+                        scale="lin",
+                        y_label=r"y [$\mu$m]",
                     )
+                    if overlay_plasma_contour and density is not None:
+                        ax_ang = fig_angle_raw.axes[0]
+                        ax_ang.contour(
+                            grid.z_um,
+                            grid.r_um[::-1],
+                            (density > 1e18).astype(float),
+                            levels=[0.5],
+                            colors="black",
+                            linewidths=1.2,
+                            linestyles="--",
+                        )
                     st.pyplot(fig_angle_raw)
                     _download_fig_button(fig_angle_raw, f"{run_name}_angle_raw", key="dl_ang_file")
 

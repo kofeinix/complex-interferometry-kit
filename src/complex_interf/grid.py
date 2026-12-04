@@ -168,6 +168,22 @@ def shift_vertical_zero_pad(array: np.ndarray, shift_px: int) -> np.ndarray:
     return out
 
 
+def shift_horizontal_zero_pad(array: np.ndarray, shift_px: int) -> np.ndarray:
+    """Shift a 2D array horizontally by `shift_px` columns (+z right, -z left), filling vacated borders with 0.0."""
+    if shift_px == 0:
+        return np.asarray(array, dtype=np.float64).copy()
+    arr = np.asarray(array, dtype=np.float64)
+    nz = arr.shape[1]
+    out = np.zeros_like(arr)
+    if abs(shift_px) >= nz:
+        return out
+    if shift_px > 0:
+        out[:, shift_px:] = arr[:, :-shift_px]
+    else:
+        out[:, :shift_px] = arr[:, -shift_px:]
+    return out
+
+
 def extract_mask_contour(mask: np.ndarray) -> np.ndarray:
     """Extract 1-pixel outer/inner boundary of a boolean plasma mask (vectorized)."""
     bmask = np.asarray(mask, dtype=bool)

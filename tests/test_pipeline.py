@@ -519,5 +519,49 @@ def test_axis_shift_and_flip_lr_align_density_phase_and_angle(use_preloaded_dens
     assert m_b.rel_l2_pct < 2.0, f"Shifted B_phi mismatch (preloaded={use_preloaded_density}, flip={flip_lr}): {m_b}"
 
 
+def test_faraday_horizontal_z_shift_aligns_cropped_angle():
+    """Verify FaradayConfig.z_shift_px shifts the angle map along z to align cropped interferograms with density."""
+    truth = generate_synthetic_benchmark(
+        grid_size=256,
+        wavelength_nm=808.0,
+        pixel_size_um=3.66,
+        ne_peak_cm3=1.0e19,
+        b_peak_mg=0.5,
+        init_angle_deg=5.0,
+    )
+    # Simulate an interferogram cropped 16 px to the right of target z = 0
+    crop_z = 16
+    ang_cropped = truth.angle_rad[:, crop_z : crop_z + 180]
+
+    cfg = PipelineConfig(
+        mode="plasma_magnetic",
+        name="z_shift_test",
+        inputs=InputsConfig(angle_source="interferogram", density_file="m", shot_image="m", ref_image="m"),
+        physics=PhysicsConfig(wavelength_nm=808.0, pixel_size_um=3.66),
+        preprocess=PreprocessConfig(grid_size=256, resize_to_grid=False, symmetry_half="none"),
+        faraday=FaradayConfig(
+            init_angle_deg=5.0,
+            z_shift_px=crop_z,
+            part="down",
+            axis_correction="none",
+            antisymmetric_input=True,
+            ignore_border=True,
+        ),
+        abel=AbelConfig(method="step", magnetic_method="step", boundary_mode="border"),
+        magnetic=MagneticConfig(density_threshold_cm3=1.0e18, ignore_border=True),
+        currents=CurrentsConfig(enabled=False),
+    )
+
+    res = run_pipeline(cfg, density_override=truth.density_cm3, angle_override=ang_cropped)
+    # Inside the overlapping region z in [crop_z, crop_z + 180), B_phi must match ground truth accurately
+    sl = slice(crop_z + 4, crop_z + 170)
+    mask = truth.density_cm3[:, sl] > 1.5e18
+    m_b = compare_fields(res.b_field_mg[:, sl], truth.b_field_mg[:, sl], mask=mask)
+    assert m_b.rel_l2_pct < 2.0, f"Z-shifted B_phi mismatch: {m_b}"
+    # Exposed left strip [0:crop_z] must be cleanly zero-padded
+    assert np.allclose(res.angle_raw[:, :crop_z], 0.0)
+
+
+
 
 
