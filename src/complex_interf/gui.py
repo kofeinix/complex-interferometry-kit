@@ -1222,7 +1222,7 @@ def main() -> None:
                         index=["tukey", "rect", "hann", "gaussian"].index(preset_defaults.get("fft_window_shape", "tukey")),
                         help="Apodized windows (tukey/hann/gaussian) strongly suppress Gibbs ringing at image borders compared to hard rectangular windows.",
                     )
-                    fft_border_px = st.slider("FFT padding border [px]", 0, 300, int(preset_defaults.get("fft_border", 128)), step=16)
+                    fft_border_px = st.slider("FFT padding border [px]", 0, 400, int(preset_defaults.get("fft_border", 128)), step=4)
                     fft_border_mode = st.radio(
                         "Padding mode",
                         ["mirror", "zero"],
