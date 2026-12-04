@@ -119,10 +119,10 @@ def _load_array_from_path(path_str: str, mtime: float, fmt: str = "auto") -> tup
 @st.cache_data(max_entries=3, show_spinner="Loading uploaded file...")
 def _load_array_from_bytes(name: str, raw: bytes, fmt: str = "auto") -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     suffix = Path(name).suffix or ".dat"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=True) as tmp:
-        tmp.write(raw)
-        tmp.flush()
-        loaded = load_array(tmp.name, fmt=fmt)  # type: ignore[arg-type]
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir) / f"upload{suffix}"
+        tmp_path.write_bytes(raw)
+        loaded = load_array(tmp_path, fmt=fmt)  # type: ignore[arg-type]
     return loaded.data, loaded.x_1d, loaded.y_1d
 
 
@@ -135,10 +135,10 @@ def _load_image_from_path(path_str: str, mtime: float) -> np.ndarray:
 @st.cache_data(max_entries=3, show_spinner="Loading uploaded image...")
 def _load_image_from_bytes(name: str, raw: bytes) -> np.ndarray:
     suffix = Path(name).suffix or ".tif"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=True) as tmp:
-        tmp.write(raw)
-        tmp.flush()
-        return load_image(tmp.name)
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir) / f"upload{suffix}"
+        tmp_path.write_bytes(raw)
+        return load_image(tmp_path)
 
 
 @st.cache_data(max_entries=2, show_spinner="Generating synthetic benchmark...")

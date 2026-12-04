@@ -307,19 +307,30 @@ When combining cropped polaro-interferograms (e.g. `724 × 582` at camera pixel 
 
 ### Installation (Python ≥ 3.11)
 
+**macOS / Linux:**
 ```bash
-uv venv .venv --python 3.13
-uv pip install --python .venv/bin/python -e ".[dev,gui]"
+python -m venv .venv
+.venv/bin/pip install -e ".[dev,gui]"
 ```
 
-*(Standard `python -m venv .venv && .venv/bin/pip install -e ".[dev,gui]"` works identically.)*
+**Windows (PowerShell):**
+```powershell
+py -m venv .venv
+.venv\Scripts\pip install -e ".[dev,gui]"
+```
+
+*(With `uv`, run `uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev,gui]"` on macOS/Linux or `.venv\Scripts\python.exe` on Windows.)*
 
 ### Launch Interactive Streamlit GUI
 
 ```bash
+# macOS / Linux
 .venv/bin/complex-interf gui
-# or:
-.venv/bin/streamlit run src/complex_interf/gui.py
+# or: .venv/bin/streamlit run src/complex_interf/gui.py
+
+# Windows (PowerShell / CMD)
+.venv\Scripts\complex-interf gui
+# or: .venv\Scripts\streamlit run src/complex_interf/gui.py
 ```
 
 The GUI supports **Drag & Drop** uploads, the bundled **`Synthetic example (examples/ folder)`** preset, local experiment paths, and an interactive **Synthetic benchmark** mode with live step-by-step inspection across 7 tabs.
@@ -327,7 +338,7 @@ The GUI supports **Drag & Drop** uploads, the bundled **`Synthetic example (exam
 ### CLI Usage
 
 ```bash
-# Run the bundled synthetic example out of the box
+# macOS / Linux (replace `.venv/bin/` with `.venv\Scripts\` on Windows)
 .venv/bin/complex-interf run -c examples/synthetic_example.yaml
 
 # Run the synthetic round-trip benchmark
@@ -337,7 +348,8 @@ The GUI supports **Drag & Drop** uploads, the bundled **`Synthetic example (exam
 ### Run Test Suite
 
 ```bash
-.venv/bin/pytest -v
+.venv/bin/pytest -v          # macOS / Linux
+.venv\Scripts\pytest -v      # Windows
 ```
 
 ---
